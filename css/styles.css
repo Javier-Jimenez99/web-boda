@@ -59,25 +59,19 @@ html.is-locked, html.is-locked body { overflow: hidden; }
   padding: var(--space-lg);
   background: var(--color-pearl);
   color: var(--color-surface-ink);
-  transition: opacity 1100ms var(--ease-in-out), visibility 0s linear 1100ms;
 }
-.js .sobre.is-gone { opacity: 0; visibility: hidden; pointer-events: none; }
+.js .sobre.is-gone { visibility: hidden; pointer-events: none; }
 .js .sobre.is-skipped { display: none; }
 .sobre__intro { font-family: var(--font-display); font-size: var(--text-2xl); color: var(--color-surface-ink); text-align: center; }
-.sobre__hint { font-size: var(--text-sm); color: var(--color-surface-muted); text-align: center; transition: opacity var(--dur-long) var(--ease-out); }
-.sobre.is-open .sobre__hint, .sobre.is-open .sobre__intro { opacity: 0; }
-.sobre__intro { transition: opacity var(--dur-long) var(--ease-out); }
+.sobre__hint { font-size: var(--text-sm); color: var(--color-surface-muted); text-align: center; }
 
 .envelope {
   --w: min(84vw, 440px);
   position: relative; width: var(--w); aspect-ratio: 3 / 2;
   padding: 0; border: 0; background: none; cursor: pointer;
-  perspective: 1400px;
-  animation: env-breathe 4.5s var(--ease-in-out) infinite;
 }
 .envelope:focus-visible { outline: 2px solid var(--color-surface-ink); outline-offset: 12px; border-radius: 4px; }
-.sobre.is-open .envelope { animation: none; cursor: default; }
-@keyframes env-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.sobre.is-open .envelope { cursor: default; }
 
 .envelope__back, .envelope__front, .envelope__flap { position: absolute; inset: 0; border-radius: 6px; }
 /* Interior del sobre: el forro de acuarela es el mar que espera dentro */
@@ -99,29 +93,21 @@ html.is-locked, html.is-locked body { overflow: hidden; }
 .envelope__flap {
   z-index: 4; height: 58%;
   transform-origin: 50% 0;
-  transform-style: preserve-3d;
-  transition: transform 900ms var(--ease-in-out);
-}
-.flap__out, .flap__in {
-  position: absolute; inset: 0;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
-  backface-visibility: hidden;
-}
-.flap__out {
   background:
     linear-gradient(to bottom, var(--color-pearl-3) 30%, var(--color-pearl-2)),
     url("../img/paper.webp") center top / 100% 172%;
   background-blend-mode: multiply, normal;
 }
-.flap__in {
-  transform: rotateX(180deg);
+.js .flap__in {
+  position: absolute; inset: 0; opacity: 0;
   background: url("../img/liner.webp") center top / 100% 172%, var(--color-pearl-2);
+  transform: scaleY(-1);
 }
 .envelope__seal {
   position: absolute; z-index: 5; left: 50%; top: 58%;
   width: 80px; height: 80px; margin: calc(var(--space-xl) * -1) 0 0 calc(var(--space-xl) * -1);
   filter: drop-shadow(0 3px 3px var(--color-shadow)) drop-shadow(0 8px 12px var(--color-shadow));
-  transition: transform 500ms var(--ease-in), opacity 400ms var(--ease-in);
 }
 .letter {
   position: absolute; z-index: 2; left: 6%; right: 6%; top: 8%; bottom: 6%;
@@ -131,7 +117,6 @@ html.is-locked, html.is-locked body { overflow: hidden; }
   filter: drop-shadow(0 2px 3px var(--color-shadow));
   color: var(--color-surface-ink);
   text-align: center;
-  transition: transform 1100ms var(--ease-out) 650ms;
 }
 .letter::before {
   content: ""; position: absolute; inset: 14px;
@@ -142,10 +127,6 @@ html.is-locked, html.is-locked body { overflow: hidden; }
 .letter__names { font-family: var(--font-display); font-size: clamp(1.35rem, 3.6vw, 1.9rem); line-height: 1.15; }
 .letter__amp { display: block; font-size: 0.8em; color: var(--color-seal); }
 
-.sobre.is-open .envelope__seal { transform: scale(0.4); opacity: 0; }
-.sobre.is-open .envelope__flap { transform: rotateX(180deg); z-index: 1; transition: transform 900ms var(--ease-in-out), z-index 0s linear 450ms; }
-.sobre.is-open .letter { transform: translateY(-58%) scale(1.04); }
-.sobre.is-out .envelope { transform: translateY(18px) scale(0.96); opacity: 0; transition: transform 1000ms var(--ease-in-out), opacity 1000ms var(--ease-in-out); }
 
 /* ---------- 2. Presentación ---------- */
 .portada {
@@ -176,11 +157,6 @@ html.is-locked, html.is-locked body { overflow: hidden; }
 .portada__go:focus-visible { outline-color: var(--color-surface-ink); }
 
 .js .portada__inner > * { opacity: 0; transform: translateY(16px); }
-.js.is-presented .portada__inner > * { opacity: 1; transform: none; transition: opacity 1200ms var(--ease-out), transform 1200ms var(--ease-out); }
-.js.is-presented .portada__inner > :nth-child(2) { transition-delay: 250ms; }
-.js.is-presented .portada__inner > :nth-child(3) { transition-delay: 400ms; }
-.js.is-presented .portada__inner > :nth-child(4) { transition-delay: 550ms; }
-.js.is-presented .portada__inner > :nth-child(5) { transition-delay: 800ms; }
 
 /* ---------- Capas del mar ---------- */
 .sea { display: none; }
@@ -274,8 +250,8 @@ main { position: relative; z-index: 3; }
 .inmersion__line--2 { font-size: var(--text-display); max-width: 16ch; }
 
 /* ---------- Revelado al bajar ---------- */
-.js .reveal { opacity: 0; transform: translateY(28px); filter: blur(6px); transition: opacity 1200ms var(--ease-out), transform 1400ms var(--ease-out), filter 1200ms var(--ease-out); }
-.js .reveal.is-in { opacity: 1; transform: none; filter: none; }
+.js .reveal { opacity: 0; transform: translateY(32px); }
+.js .reveal.is-in { opacity: 1; transform: none; }
 
 .float { animation: float 7s var(--ease-in-out) infinite; }
 @keyframes float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-8px) rotate(-3deg); } }
@@ -405,8 +381,8 @@ main { position: relative; z-index: 3; }
 
 /* ---------- Movimiento reducido ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .envelope, .float, .ray, .sea__wave { animation: none; }
-  .js .reveal { opacity: 1; transform: none; filter: none; transition: none; }
+  .float, .ray, .sea__wave { animation: none; }
+  .js .reveal { opacity: 1; transform: none; }
   .js .portada__inner > * { opacity: 1; transform: none; }
   .splash.is-on { animation: none; }
 }

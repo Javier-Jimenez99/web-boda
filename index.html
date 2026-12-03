@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Marcellus&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/lenis.css">
   <link rel="stylesheet" href="css/styles.css">
   <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -30,7 +31,6 @@
       </span>
       <span class="envelope__front" aria-hidden="true"></span>
       <span class="envelope__flap" aria-hidden="true">
-        <span class="flap__out"></span>
         <span class="flap__in"></span>
       </span>
       <img class="envelope__seal" src="img/seal.webp" width="300" height="300" alt="" aria-hidden="true" decoding="async" fetchpriority="high">
@@ -287,6 +287,10 @@
     </defs>
   </svg>
 
+  <!-- Librerías: GSAP + ScrollTrigger (animación) y Lenis (scroll suave) -->
+  <script src="vendor/gsap.min.js" defer></script>
+  <script src="vendor/ScrollTrigger.min.js" defer></script>
+  <script src="vendor/lenis.min.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/ocean.js" defer></script>
 </body>

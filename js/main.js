@@ -8,13 +8,48 @@
   /* Estado compartido con ocean.js */
   const ocean = (window.ocean = { seaY: window.innerHeight, depth: 0, splashAt: 0 });
 
+  /* ---------- Librerías ---------- */
+  const gsap = window.gsap;
+  const ST = window.ScrollTrigger;
+  if (gsap && ST) gsap.registerPlugin(ST);
+
+  // Lenis: scroll suave con rueda y trackpad (en móvil se deja el táctil nativo)
+  let lenis = null;
+  if (window.Lenis && !reduced) {
+    lenis = new window.Lenis({ lerp: 0.09, wheelMultiplier: 0.9 });
+    if (gsap) {
+      lenis.on('scroll', () => ST && ST.update());
+      gsap.ticker.add((t) => lenis.raf(t * 1000));
+      gsap.ticker.lagSmoothing(0);
+    } else {
+      const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); };
+      requestAnimationFrame(raf);
+    }
+  }
+  const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  function glideTo(target, seconds) {
+    if (lenis) { lenis.scrollTo(target, { duration: seconds, easing: easeInOut, force: true }); return; }
+    const y = typeof target === 'number' ? target : target.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
+  }
+  const lockScroll = (on) => {
+    root.classList.toggle('is-locked', on);
+    if (lenis) on ? lenis.stop() : lenis.start();
+  };
+
+  /* ---------- 2. Presentación ---------- */
+  const portadaItems = document.querySelectorAll('.portada__inner > *');
+  function present() {
+    root.classList.add('is-presented');
+    if (!gsap || reduced) { portadaItems.forEach((el) => { el.style.opacity = 1; el.style.transform = 'none'; }); return; }
+    gsap.to(portadaItems, { opacity: 1, y: 0, duration: 1.4, ease: 'power3.out', stagger: 0.16 });
+  }
+
   /* ---------- 1. El sobre ---------- */
   const sobre = $('#sobre');
   const envelope = $('#envelope');
   let seen = false;
   try { seen = sessionStorage.getItem('sobre-abierto') === '1'; } catch (e) { /* sin almacenamiento */ }
-
-  const present = () => root.classList.add('is-presented');
 
   if (seen || !sobre) {
     sobre && sobre.classList.add('is-skipped');
@@ -22,55 +57,58 @@
   } else {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     window.scrollTo(0, 0);
-    root.classList.add('is-locked');
+    lockScroll(true);
+
+    const q = (s) => sobre.querySelector(s);
+    const flap = q('.envelope__flap'), lining = q('.flap__in'), seal = q('.envelope__seal'), letter = q('.letter');
+    const shell = [q('.envelope__back'), q('.envelope__front'), flap];
+
+    // Respiración suave mientras espera el clic
+    const idle = gsap && !reduced ? gsap.to(envelope, { y: -7, duration: 2.2, ease: 'sine.inOut', yoyo: true, repeat: -1 }) : null;
+
+    const finish = () => {
+      sobre.classList.add('is-gone');
+      lockScroll(false);
+      try { sessionStorage.setItem('sobre-abierto', '1'); } catch (e) { /* nada */ }
+    };
+
     envelope.addEventListener('click', () => {
       if (sobre.classList.contains('is-open')) return;
       sobre.classList.add('is-open');
       envelope.setAttribute('aria-label', 'Invitación abierta');
-      const t = reduced ? [200, 300] : [3000, 3300];
-      setTimeout(() => sobre.classList.add('is-out'), t[0]);
-      setTimeout(() => {
-        sobre.classList.add('is-gone');
-        root.classList.remove('is-locked');
-        present();
-        try { sessionStorage.setItem('sobre-abierto', '1'); } catch (e) { /* nada */ }
-      }, t[1]);
+      if (!gsap || reduced) { finish(); sobre.style.opacity = 0; present(); return; }
+
+      idle && idle.kill();
+      gsap.set(flap, { transformPerspective: 1100 });
+      const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
+      tl.to(envelope, { y: 0, duration: 0.35, ease: 'power2.out' })
+        .to(['.sobre__intro', '.sobre__hint'], { autoAlpha: 0, y: -8, duration: 0.5 }, 0)
+        // el sello se suelta
+        .to(seal, { scale: 1.12, duration: 0.18, ease: 'power1.out' }, 0.1)
+        .to(seal, { scale: 0.2, autoAlpha: 0, duration: 0.4, ease: 'back.in(1.6)' }, '>')
+        // la solapa se abre; a mitad de giro se ve el forro y pasa detrás de la carta
+        .to(flap, { rotationX: 180, duration: 1.0 }, '-=0.1')
+        .set(lining, { opacity: 1 }, '<0.5')
+        .set(flap, { zIndex: 1 }, '<')
+        // la carta sale del sobre
+        .to(letter, { yPercent: -62, duration: 1.1, ease: 'power3.out' }, '-=0.25')
+        // el sobre se aparta y la carta queda en primer plano
+        .set(letter, { zIndex: 6 }, '+=0.15')
+        .to(shell, { y: 70, autoAlpha: 0, duration: 0.9, ease: 'power2.in' }, '<')
+        .to(seal, { autoAlpha: 0, duration: 0.01 }, '<')
+        .to(letter, { yPercent: -20, scale: 1.18, duration: 1.1, ease: 'power3.inOut' }, '<')
+        // un momento para leerla y fundido hacia la presentación
+        .to(sobre, { autoAlpha: 0, duration: 1.0, ease: 'power1.inOut' }, '+=1.1')
+        .add(present, '-=0.35')
+        .add(finish);
     });
   }
 
-  /* ---------- Desplazamiento lento (la inmersión) ---------- */
-  let anim = null;
-  const cancelAnim = () => { if (anim) { cancelAnimationFrame(anim); anim = null; } };
-  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((ev) =>
-    window.addEventListener(ev, cancelAnim, { passive: true })
-  );
-  const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-  function glideTo(y, ms) {
-    cancelAnim();
-    const from = window.scrollY;
-    const dist = y - from;
-    if (reduced || Math.abs(dist) < 2) { window.scrollTo(0, y); return; }
-    const start = performance.now();
-    const step = (now) => {
-      const p = clamp((now - start) / ms, 0, 1);
-      window.scrollTo(0, from + dist * easeInOut(p));
-      anim = p < 1 ? requestAnimationFrame(step) : null;
-    };
-    // Que el clic que inicia la bajada no la cancele
-    setTimeout(() => { anim = requestAnimationFrame(step); }, 0);
-  }
-
+  /* ---------- 3. La inmersión ---------- */
   const portada = $('#portada');
-  const goDown = () => {
-    const target = $('#cuenta');
-    if (!target) return;
-    glideTo(target.getBoundingClientRect().top + window.scrollY, 5200);
-  };
-  portada && portada.addEventListener('click', goDown);
+  portada && portada.addEventListener('click', () => { const t = $('#cuenta'); t && glideTo(t, 5); });
   const surfaceBtn = $('#surface');
-  surfaceBtn && surfaceBtn.addEventListener('click', () => {
-    glideTo(0, 4200);
-  });
+  surfaceBtn && surfaceBtn.addEventListener('click', () => glideTo(0, 4));
 
   /* ---------- El mar que sube y se oscurece ---------- */
   const sea = $('#sea');
@@ -124,17 +162,18 @@
     }
   }
   const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
-  window.addEventListener('scroll', onScroll, { passive: true });
+  if (lenis) lenis.on('scroll', update); else window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);
   update();
 
-  /* ---------- Apartados que aparecen al bajar ---------- */
-  const reveals = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window && !reduced) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
-    }, { threshold: 0.18, rootMargin: '0px 0px -8% 0px' });
-    reveals.forEach((el) => io.observe(el));
+  /* ---------- Apartados que aparecen al bajar (ScrollTrigger) ---------- */
+  const reveals = gsap ? gsap.utils.toArray('.reveal') : [...document.querySelectorAll('.reveal')];
+  if (gsap && ST && !reduced) {
+    ST.batch(reveals, {
+      start: 'top 88%',
+      once: true,
+      onEnter: (batch) => gsap.to(batch, { opacity: 1, y: 0, duration: 1.3, ease: 'power3.out', stagger: 0.12, overwrite: true }),
+    });
   } else {
     reveals.forEach((el) => el.classList.add('is-in'));
   }
@@ -156,7 +195,7 @@
       const s = document.querySelector(a.getAttribute('href'));
       if (!s) return;
       ev.preventDefault();
-      glideTo(s.getBoundingClientRect().top + window.scrollY, 1800);
+      glideTo(s, 1.8);
       history.replaceState(null, '', a.getAttribute('href'));
     }));
   }
